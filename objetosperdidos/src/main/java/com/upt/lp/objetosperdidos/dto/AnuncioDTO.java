@@ -9,26 +9,39 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-public interface AnuncioEncontradoDTO {
+public interface AnuncioDTO {
 
-	/** Corpo do POST/PUT. A data de publicação e o estado são definidos pelo servidor. */
+	/** Discriminador: indica de que tipo de anúncio se trata. */
+	enum Tipo {
+		ENCONTRADO, PERDIDO
+	}
+
+	/**
+	 * Corpo do POST/PUT. Campos específicos de cada tipo:
+	 * ENCONTRADO exige "localizacao"; PERDIDO exige "dataPerda".
+	 * Essa validação condicional é feita no service.
+	 */
 	record Request(
 			@NotNull Integer utilizadorId,
+			@NotNull Tipo tipo,
 			@NotBlank @Size(max = 100) String titulo,
 			@NotNull Categoria categoria,
 			@NotBlank @Size(max = 30) String cor,
 			@NotBlank @Size(max = 500) String descricao,
-			@NotBlank @Size(max = 100) String localizacao) {
+			@Size(max = 100) String localizacao,
+			LocalDate dataPerda) {
 	}
 
-	/** Resposta: não expõe a entidade Utilizador (password, ciclos JSON). */
+	/** Resposta: os campos que não se aplicam ao tipo vão a null. */
 	record Response(
 			int id,
+			Tipo tipo,
 			String titulo,
 			Categoria categoria,
 			String cor,
 			String descricao,
 			String localizacao,
+			LocalDate dataPerda,
 			LocalDate dataPublicacao,
 			Estado estado,
 			int publicadorId,
