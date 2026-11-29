@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.upt.lp.objetosperdidos.dto.ChatDTO;
+import com.upt.lp.objetosperdidos.dto.MensagemDTO;
 import com.upt.lp.objetosperdidos.entity.Chat;
 import com.upt.lp.objetosperdidos.entity.Mensagem;
 import com.upt.lp.objetosperdidos.mapper.ChatMapper;
+import com.upt.lp.objetosperdidos.mapper.MensagemMapper;
 import com.upt.lp.objetosperdidos.service.ChatService;
 
 @RestController

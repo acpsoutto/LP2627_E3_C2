@@ -1,6 +1,7 @@
 package com.upt.lp.objetosperdidos.service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,7 +47,10 @@ public class EstatisticaService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 				"A data de início não pode ser posterior à data de fim");
 		}
-
+		
+		LocalDateTime desde = dataInicio.atStartOfDay();
+		LocalDateTime ate = dataFim.plusDays(1).atStartOfDay();
+		
 		int perdidos = anuncioPerdidoRepository.countByDataPublicacaoBetween(dataInicio, dataFim);
 		int encontrados = anuncioEncontradoRepository.countByDataPublicacaoBetween(dataInicio, dataFim);
 		int resolvidos = anuncioPerdidoRepository.countByDataPublicacaoBetweenAndEstadoIn(
@@ -55,8 +59,8 @@ public class EstatisticaService {
 		String catPerdida = formatarCategoriaTop(anuncioPerdidoRepository.categoriaMaisFrequente(dataInicio, dataFim));
 		String catEncontrada = formatarCategoriaTop(anuncioEncontradoRepository.categoriaMaisFrequente(dataInicio, dataFim));
 
-		int totalDenuncias = 1;
-		int denunciasAceites = 1;
+		int totalDenuncias = denunciaRepository.countByDataHoraGreaterThanEqualAndDataHoraLessThan(desde, ate);
+		int denunciasAceites = denunciaRepository.counByEstadoAndDataHoraGreaterThanEqualAndDataHoraLessThan(desde,ate);
 		
 		int utilizadoresBanidos = utilizadorRepository.countByTipo(TipoUtilizador.BANIDO);
 
