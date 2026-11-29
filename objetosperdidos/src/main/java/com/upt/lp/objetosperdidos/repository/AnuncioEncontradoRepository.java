@@ -1,5 +1,6 @@
 package com.upt.lp.objetosperdidos.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,4 +26,11 @@ public interface AnuncioEncontradoRepository extends JpaRepository<AnuncioEncont
 			@Param("categoria") Categoria categoria,
 			@Param("cor") String cor,
 			@Param("titulo") String titulo);
+	
+	int countByDataPublicacaoBetween(LocalDate inicio, LocalDate fim);
+
+	@Query("select a.categoria, count(a) from AnuncioEncontrado a " +
+	       "where a.dataPublicacao >= :inicio and a.dataPublicacao <= :fim " +
+	       "group by a.categoria order by count(a) desc, a.categoria asc")
+	List<Object[]> categoriaMaisFrequente(@Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim);
 }
