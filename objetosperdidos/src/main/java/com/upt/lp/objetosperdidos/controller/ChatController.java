@@ -3,7 +3,6 @@ package com.upt.lp.objetosperdidos.controller;
 import java.net.URI;
 import java.util.List;
 
-import org.hibernate.annotations.Parameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,8 +22,19 @@ import com.upt.lp.objetosperdidos.mapper.ChatMapper;
 import com.upt.lp.objetosperdidos.mapper.MensagemMapper;
 import com.upt.lp.objetosperdidos.service.ChatService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/api/chats")
+@Tag(name = "Chats e Mensagens", description = "Reivindicação de anúncios, conversas e troca de mensagens")
 public class ChatController {
 	
 	private final ChatService chatService;
@@ -33,7 +43,22 @@ public class ChatController {
     public ChatController(ChatService chatService) {
         this.chatService = chatService;
     }
-
+    
+    @Operation(summary = "Reivindicar um anúncio e criar chat",
+            description = "Cria o chat entre dono e interessado e envia automaticamente a primeira mensagem.")
+        @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Chat criado com sucesso",
+                headers = @Header(name = "Location", description = "URI do chat criado", schema = @Schema(type = "string")),
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChatDTO.class))),
+            @ApiResponse(responseCode = "400", description = "O interessado é o dono do anúncio",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "403", description = "Utilizador banido",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "404", description = "Anúncio ou utilizador não encontrado",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "409", description = "Anúncio não pendente ou chat já existente",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+        })
     @PostMapping("/anuncio/{anuncioId}/interessado/{interessadoId}")
 	public ResponseEntity<ChatDTO> create(@PathVariable Integer anuncioId, @PathVariable Integer interessadoId) {
 		Chat created = chatService.criarChat(anuncioId, interessadoId);
@@ -42,12 +67,28 @@ public class ChatController {
 	}
 
 	
+    @Operation(summary = "Obter chat por ID")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Chat encontrado",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ChatDTO.class))),
+        @ApiResponse(responseCode = "404", description = "Chat não encontrado",
+            content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+    })
 	@GetMapping("/{id}")
 	public ChatDTO getById(@PathVariable Integer id) {
 		return ChatMapper.toDTO(chatService.getChat(id));
 	}
 
-	
+    @Operation(summary = "Visualizar os meus chats ativos",
+            description = "Devolve chats de anúncios PENDENTE sem participantes banidos.")
+        @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de chats ativos",
+                content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = ChatDTO.class)))),
+            @ApiResponse(responseCode = "403", description = "Utilizador banido",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "404", description = "Utilizador não encontrado",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+        })
 	@GetMapping("/utilizador/{utilizadorId}")
 	public List<ChatDTO> getByUtilizador(@PathVariable Integer utilizadorId) {
 		return chatService.getChatsDoUtilizador(utilizadorId).stream()
@@ -56,6 +97,16 @@ public class ChatController {
 	}
 
 	
+    @Operation(summary = "Visualizar mensagens de um chat",
+            description = "Acessível aos participantes do chat ou ao GESTOR quando o denunciado acumule 3 ou mais denúncias.")
+        @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Lista de mensagens ordenadas por hora",
+                content = @Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = MensagemDTO.class)))),
+            @ApiResponse(responseCode = "403", description = "Sem permissão para aceder a este chat",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "404", description = "Chat ou utilizador não encontrado",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+        })
 	@GetMapping("/{chatId}/mensagens")
 	public List<MensagemDTO> getMensagens(@PathVariable Integer chatId,
 			@Parameter(description = "ID do participante ou do gestor autorizado") @RequestParam Integer utilizadorId) {
@@ -64,7 +115,19 @@ public class ChatController {
 			.toList();
 	}
 
-	
+    @Operation(summary = "Enviar mensagem num chat",
+            description = "Se o dono do anúncio enviar \"Este anuncio ficou resolvido\", o anúncio passa a RESOLVIDO.")
+        @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Mensagem enviada",
+                headers = @Header(name = "Location", description = "URI das mensagens do chat", schema = @Schema(type = "string")),
+                content = @Content(mediaType = "application/json", schema = @Schema(implementation = MensagemDTO.class))),
+            @ApiResponse(responseCode = "400", description = "emissorId em falta ou texto inválido",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "403", description = "Emissor não pertence ao chat ou há um participante banido",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
+            @ApiResponse(responseCode = "404", description = "Chat ou emissor não encontrado",
+                content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
+        })
 	@PostMapping("/{chatId}/mensagens")
 	public ResponseEntity<MensagemDTO> enviarMensagem(@PathVariable Integer chatId, @RequestBody MensagemDTO dto) {
 		if (dto.emissorId() == null) {
