@@ -14,8 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.upt.lp.objetosperdidos.dto.UtilizadorAtualizacaoDTO;
-import com.upt.lp.objetosperdidos.dto.UtilizadorRegistoDTO;
+import com.upt.lp.objetosperdidos.dto.UtilizadorDadosDTO;
 import com.upt.lp.objetosperdidos.entity.TipoUtilizador;
 import com.upt.lp.objetosperdidos.entity.Utilizador;
 import com.upt.lp.objetosperdidos.repository.UtilizadorRepository;
@@ -59,7 +58,7 @@ public class UtilizadorService {
     }
     
     //REVER METODO
-    public Utilizador registrar(UtilizadorRegistoDTO dados) {
+    public Utilizador registrar(UtilizadorDadosDTO dados) {
         if (dados.nome() == null || dados.nome().isBlank()
                 || dados.email() == null || dados.email().isBlank()
                 || dados.password() == null || dados.password().isBlank()) {
@@ -121,8 +120,7 @@ public class UtilizadorService {
     }
 
     //REVER METODO
-    public Utilizador atualizarDadosPessoais(Integer id, UtilizadorAtualizacaoDTO dados) {
-        Utilizador existente = getUtilizador(id);
+    public Utilizador atualizarDadosPessoais(Integer id, UtilizadorDadosDTO dados) {        Utilizador existente = getUtilizador(id);
 
         String novoNome = dados.nome() != null ? dados.nome().trim() : null;
         String novoEmail = dados.email() != null ? dados.email().trim() : null;
@@ -189,17 +187,17 @@ public class UtilizadorService {
         return u;
     }
     
-    public void exigirGestor(int gestorId) {
-		if (getAtivo(gestorId).getTipo() != TipoUtilizador.GESTOR) {
-			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito a gestores");
-		}
-	}
+    public Utilizador exigirGestor(Integer id) {
+        Utilizador u = getUtilizador(id);
+        if (u.getTipo() != TipoUtilizador.GESTOR) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Apenas gestores podem aceder a esta operação.");
+        }
+        return u;
+    }
     
     public Utilizador alterarTipo(Integer idGestor, Integer idAlvo, TipoUtilizador novoTipo) {
-        Utilizador gestor = getUtilizador(idGestor);
-        if (gestor.getTipo() != TipoUtilizador.GESTOR) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas gestores podem alterar o tipo.");
-        }
+    	exigirGestor(idGestor);
         Utilizador alvo = getUtilizador(idAlvo);
         alvo.setTipo(novoTipo);
         return utilizadorRepository.save(alvo);
