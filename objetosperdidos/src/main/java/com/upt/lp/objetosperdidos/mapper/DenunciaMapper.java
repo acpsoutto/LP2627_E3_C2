@@ -20,6 +20,6 @@ public class DenunciaMapper {
 		if(dto == null) {
 			return null;
 		}
-		return new Denuncia(denunciante, denunciado, chat);
+		return new Denuncia(denunciante, denunciado, chat, dto.motivo().trim());
 	}
 }

@@ -41,6 +41,9 @@ public class Denuncia {
     @ManyToOne
     @JoinColumn(name = "idChat", nullable = false)
     private Chat chat;
+    
+    @Column(nullable = false, length = 255)
+    private String motivo;
 
     /** Estado atual da denúncia. Por omissão inicia em {@link Estado#PENDENTE}. */
     @Enumerated(EnumType.STRING)
@@ -64,12 +67,13 @@ public class Denuncia {
      * @param denunciado  utilizador denunciado
      * @param chat        chat onde ocorreu a situação
      */
-    public Denuncia(Utilizador denunciante, Utilizador denunciado, Chat chat) {
+    public Denuncia(Utilizador denunciante, Utilizador denunciado, Chat chat, String motivo) {
         this.denunciante = denunciante;
         this.denunciado = denunciado;
         this.chat = chat;
         this.estado = Estado.PENDENTE;
         this.dataHora = LocalDateTime.now();
+        this.motivo=motivo;
     }
     
     public int getIdDenuncia() {
@@ -116,7 +120,16 @@ public class Denuncia {
         this.dataHora = dataHora;
     }
 
-    @Override
+    
+    public String getMotivo() {
+		return motivo;
+	}
+
+	public void setMotivo(String motivo) {
+		this.motivo = motivo;
+	}
+
+	@Override
     public String toString() {
         DateTimeFormatter formato = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
         return "Denuncia #" + idDenuncia

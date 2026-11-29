@@ -2,8 +2,10 @@ package com.upt.lp.objetosperdidos.service;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.upt.lp.objetosperdidos.dto.ChatDTO;
 import com.upt.lp.objetosperdidos.dto.CriarDenunciaDTO;
@@ -29,127 +31,125 @@ public class DenunciaService {
     private final DenunciaRepository denunciaRepository;
     private final UtilizadorRepository utilizadorRepository;
     private final ChatRepository chatRepository;
-
+    private final UtilizadorService utilizadorService;
+    private final AnuncioService anuncioService;
+    
+    
     public DenunciaService(
             DenunciaRepository denunciaRepository,
             UtilizadorRepository utilizadorRepository,
-            ChatRepository chatRepository) {
+            ChatRepository chatRepository,
+            UtilizadorService utilizadorService,
+            AnuncioService anuncioService) {
         this.denunciaRepository = denunciaRepository;
         this.utilizadorRepository = utilizadorRepository;
         this.chatRepository = chatRepository;
-    }
-
-    @Transactional
-    public Denuncia criarDenuncia(int idDenunciante, int idDenunciado, int idChat) {
-        if (idDenunciante == idDenunciado) {
-            throw new IllegalArgumentException("Um utilizador não pode denunciar-se a si próprio.");
-        }
-
-        Utilizador denunciante = utilizadorRepository.findById(idDenunciante)
-                .orElseThrow(() -> new IllegalArgumentException("Denunciante não encontrado (ID: " + idDenunciante + ")."));
-
-        Utilizador denunciado = utilizadorRepository.findById(idDenunciado)
-                .orElseThrow(() -> new IllegalArgumentException("Denunciado não encontrado (ID: " + idDenunciado + ")."));
-
-        Chat chat = chatRepository.findById(idChat)
-                .orElseThrow(() -> new IllegalArgumentException("Chat não encontrado (ID: " + idChat + ")."));
-
-        if (denunciaRepository.existsByDenunciante_IdUtilizadorAndChat_IdChat(idDenunciante, idChat)) {
-            throw new IllegalStateException("Já existe uma denúncia deste utilizador neste chat.");
-        }
-
-        Denuncia denuncia = new Denuncia(denunciante, denunciado, chat);
-        return denunciaRepository.save(denuncia);
+        this.utilizadorService = utilizadorService;
+        this.anuncioService = anuncioService;
     }
 
     @Transactional
     public DenunciaDTO criarDenuncia(CriarDenunciaDTO dto) {
-    	Denuncia guardada = criarDenuncia(dto.idDenunciante(), dto.idDenunciado(), dto.idChat());
-    	return DenunciaMapper.toDTO(guardada);
+     	
+        Utilizador denunciante = utilizadorService.getAtivo(dto.idDenunciante());       
+        Chat chat = chatRepository.findById(dto.idChat())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat não encontrado."));
+        
+        if(!chat.pertenceAoChat(denunciante)) {
+        	throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Não pertences a este chat.");
+        }
+        
+        if (denunciaRepository.existsByDenunciante_IdUtilizadorAndChat_IdChat(dto.idDenunciante(), dto.idChat())) {
+            throw new IllegalStateException("Já existe uma denúncia deste utilizador neste chat.");
+        }
+      
+        Utilizador denunciado = chat.getUtilizador().stream()
+        		.filter(u -> u.getIdUtilizador() != denunciante.getIdUtilizador())
+        		.findFirst()
+        		.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não podes denunciar-te a ti próprio."));
+
+        Denuncia guardada = denunciaRepository.save(DenunciaMapper.toEntity(dto, denunciante, denunciado, chat));
+        return DenunciaMapper.toDTO(guardada);
     }
     
-    public List<DenunciaDTO> listarTodas() {
-        return denunciaRepository.findAll().stream().map(DenunciaDTO::fromEntity).toList();
-    }
-
-    public List<DenunciaDTO> listarPendentes() {
-        return denunciaRepository.findByEstado(Estado.PENDENTE).stream().map(DenunciaDTO::fromEntity).toList();
-    }
-
-    public List<Chat> listarChatsDenunciadosPendentes() {
-        return denunciaRepository.findChatsComDenunciasPorEstado(Estado.PENDENTE);
+    @Transactional(readOnly = true)
+    public DenunciaDTO obterPorId(int idDenuncia, int gestorId) {
+        utilizadorService.exigirGestor(gestorId);
+        Denuncia d = denunciaRepository.findById(idDenuncia)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Denúncia não encontrada."));
+        return DenunciaMapper.toDTO(d);
     }
     
-    public List<ChatDTO> listarChatsDenunciadosPendentesDTO(){
-    	return listarChatsDenunciadosPendentes().stream().map(ChatMapper::toDTO).toList();
+    public List<DenunciaDTO> listarTodas(int gestorId) {
+        utilizadorService.exigirGestor(gestorId);
+    	return denunciaRepository.findAll().stream().map(DenunciaMapper::toDTO).toList();
+    }
+
+    public List<DenunciaDTO> listarPendentes(int gestorId) {
+        utilizadorService.exigirGestor(gestorId);
+    	return denunciaRepository.findByEstado(Estado.PENDENTE).stream().map(DenunciaMapper::toDTO).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChatDTO> listarChatsDenunciadosPendentesDTO(int gestorId){
+    	utilizadorService.exigirGestor(gestorId);
+    	return denunciaRepository.findChatsComDenunciasElegiveisParaGestor(Estado.PENDENTE).stream().map(ChatMapper::toDTO).toList();
     }
 
     @Transactional
-    public Denuncia resolverDenuncia(int idDenuncia, int opcao) {
-        if (opcao != 1 && opcao != 2) {
-            throw new IllegalArgumentException("Opção inválida. Use 1 para ACEITE ou 2 para DESCARTADO.");
+    public DenunciaDTO resolverDenunciaDTO(int idDenuncia, int gestorId, Estado novoEstado) {
+        utilizadorService.exigirGestor(gestorId);
+        if (novoEstado != Estado.ACEITE && novoEstado != Estado.DESCARTADO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O estado tem de ser ACEITE ou DESCARTADO.");
         }
 
         Denuncia denuncia = denunciaRepository.findById(idDenuncia)
-                .orElseThrow(() -> new IllegalArgumentException("Denúncia não encontrada (ID: " + idDenuncia + ")."));
-
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Denúncia não encontrada."));
         if (denuncia.getEstado() != Estado.PENDENTE) {
-            throw new IllegalStateException("A denúncia #" + idDenuncia + " já foi resolvida (estado atual: " + denuncia.getEstado() + ").");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta denúncia já foi resolvida.");
         }
 
-        int idUtilizadorDenunciado = denuncia.getDenunciado().getIdUtilizador();
+        denuncia.setEstado(novoEstado);
+        Denuncia guardada = denunciaRepository.saveAndFlush(denuncia);
 
-        if (opcao == 1) {
-            denuncia.setEstado(Estado.ACEITE);
-        } else {
-            denuncia.setEstado(Estado.DESCARTADO);
+        if (novoEstado == Estado.ACEITE) {
+            Utilizador denunciado = denuncia.getDenunciado();
+            long totalAceites = denunciaRepository.countByDenunciado_IdUtilizadorAndEstado(
+                    denunciado.getIdUtilizador(), Estado.ACEITE);
+            if (totalAceites >= LIMITE_DENUNCIAS_BAN && denunciado.getTipo() != TipoUtilizador.BANIDO) {
+                executarBanimento(denunciado);
+            }
         }
+        return DenunciaMapper.toDTO(guardada);
+    }
 
-        Denuncia guardada = denunciaRepository.save(denuncia);
+    @Transactional
+    public UtilizadorDTO banirUtilizadorDiretamenteDTO(int idUtilizador, int gestorId) {
+        utilizadorService.exigirGestor(gestorId);
+    	Utilizador utilizador = utilizadorRepository.findById(idUtilizador)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilizador não encontrado."));
 
-        if (opcao == 1) {
-            atualizarBanUtilizador(idUtilizadorDenunciado);
+        if (utilizador.getTipo() == TipoUtilizador.BANIDO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este utilizador já se encontra banido.");
         }
-
-        return guardada;
+        
+        if (utilizador.getTipo() == TipoUtilizador.GESTOR) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é possível banir um gestor.");
+        }
+        executarBanimento(utilizador);
+        return UtilizadorMapper.toDTO(utilizador);
     }
     
-    @Transactional
-    public DenunciaDTO resolverDenunciaDTO(int idDenuncia, int opcao) {
-    	Denuncia guardada = resolverDenuncia(idDenuncia, opcao);
-    	return DenunciaMapper.toDTO(guardada);
-    }
+    private void executarBanimento(Utilizador utilizador) {
+        utilizador.setTipo(TipoUtilizador.BANIDO);
+        utilizadorRepository.save(utilizador);
 
-    @Transactional
-    public Utilizador atualizarBanUtilizador(int idUtilizador) {
-        Utilizador utilizador = utilizadorRepository.findById(idUtilizador)
-                .orElseThrow(() -> new IllegalArgumentException("Utilizador não encontrado (ID: " + idUtilizador + ")."));
-
-        long totalAceites = denunciaRepository.countByDenunciado_IdUtilizadorAndEstado(idUtilizador, Estado.ACEITE);
-
-        if (totalAceites >= LIMITE_DENUNCIAS_BAN && utilizador.getTipo() != TipoUtilizador.BANIDO) {
-            utilizador.setTipo(TipoUtilizador.BANIDO);
-            return utilizadorRepository.save(utilizador);
+        List<Denuncia> pendentes = denunciaRepository.findByDenunciado_IdUtilizadorAndEstado(
+                utilizador.getIdUtilizador(), Estado.PENDENTE);
+        for (Denuncia d : pendentes) {
+            d.setEstado(Estado.ACEITE);
         }
 
-        return utilizador;
-    }
-
-    @Transactional
-    public Utilizador banirUtilizadorDiretamente(int idUtilizador) {
-        Utilizador utilizador = utilizadorRepository.findById(idUtilizador)
-                .orElseThrow(() -> new IllegalArgumentException("Utilizador não encontrado (ID: " + idUtilizador + ")."));
-
-        if (utilizador.getTipo() != TipoUtilizador.BANIDO) {
-            utilizador.setTipo(TipoUtilizador.BANIDO);
-            return utilizadorRepository.save(utilizador);
-        }
-
-        return utilizador;
-    }
-    
-    public UtilizadorDTO banirUtilizadorDiretamenteDTO(int idUtilizador) {
-    	Utilizador utilizador = banirUtilizadorDiretamente(idUtilizador);
-    	return UtilizadorMapper.toDTO(utilizador);
+        anuncioService.apagarAnunciosDoUtilizador(utilizador.getIdUtilizador());
     }
 }
