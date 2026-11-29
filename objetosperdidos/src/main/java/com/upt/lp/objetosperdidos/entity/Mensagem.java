@@ -1,8 +1,6 @@
 package com.upt.lp.objetosperdidos.entity;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-
 import jakarta.persistence.*;
 
 /**
@@ -134,16 +132,4 @@ public class Mensagem {
 	public void setTexto(String texto) {
 		this.texto = texto;
 	}
-
-	/**
-	 * Devolve uma representação em texto da mensagem, no formato
-	 * "emissor: texto data hora" (a data e hora com o padrão {@code yyyy-MM-dd HH:mm}).
-	 *
-	 * @return o texto que descreve a mensagem
-	 */
-	@Override
-	public String toString() {
-		DateTimeFormatter formato = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-	    return "" + emissor + ": " + texto + " " + hora.format(formato);
-	}	
 }
