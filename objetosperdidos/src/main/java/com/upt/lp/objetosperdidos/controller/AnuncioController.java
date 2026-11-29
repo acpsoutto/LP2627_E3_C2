@@ -8,28 +8,31 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import com.upt.lp.objetosperdidos.dto.AnuncioPerdidoDTO.Request;
-import com.upt.lp.objetosperdidos.dto.AnuncioPerdidoDTO.Response;
+import com.upt.lp.objetosperdidos.dto.AnuncioDTO.Request;
+import com.upt.lp.objetosperdidos.dto.AnuncioDTO.Response;
+import com.upt.lp.objetosperdidos.dto.AnuncioDTO.Tipo;
 import com.upt.lp.objetosperdidos.entity.Categoria;
-import com.upt.lp.objetosperdidos.service.AnuncioPerdidoService;
+import com.upt.lp.objetosperdidos.service.AnuncioService;
 
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/anuncios-perdidos")
-public class AnuncioPerdidoController {
+@RequestMapping("/api/anuncios")
+public class AnuncioController {
 
-	private final AnuncioPerdidoService service;
+	private final AnuncioService service;
 
-	public AnuncioPerdidoController(AnuncioPerdidoService service) {
+	public AnuncioController(AnuncioService service) {
 		this.service = service;
 	}
 
+	// GET /api/anuncios?tipo=ENCONTRADO&categoria=LIVROS&cor=azul&titulo=cad
 	@GetMapping
-	public List<Response> listar(@RequestParam(required = false) Categoria categoria,
+	public List<Response> listar(@RequestParam(required = false) Tipo tipo,
+			@RequestParam(required = false) Categoria categoria,
 			@RequestParam(required = false) String cor,
 			@RequestParam(required = false) String titulo) {
-		return service.listar(categoria, cor, titulo);
+		return service.listar(tipo, categoria, cor, titulo);
 	}
 
 	@GetMapping("/{id}")
@@ -50,6 +53,7 @@ public class AnuncioPerdidoController {
 		return service.atualizar(id, r);
 	}
 
+	// DELETE /api/anuncios/5?utilizadorId=1
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void apagar(@PathVariable int id, @RequestParam int utilizadorId) {
