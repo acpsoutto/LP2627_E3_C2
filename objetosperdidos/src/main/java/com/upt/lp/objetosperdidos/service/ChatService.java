@@ -32,7 +32,7 @@ public class ChatService {
         this.denunciaRepository=denunciaRepository;
     }
     
-    
+    @Transactional(readOnly = true)
     public Chat getChat(int id) {
 		return chatRepository.findById(id)
 				.orElseThrow(()-> new ResponseStatusException(HttpStatus.NOT_FOUND,"Chat não encontrado."));
