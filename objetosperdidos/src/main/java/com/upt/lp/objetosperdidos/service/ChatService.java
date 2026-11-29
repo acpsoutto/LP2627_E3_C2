@@ -12,6 +12,7 @@ import com.upt.lp.objetosperdidos.entity.Chat;
 import com.upt.lp.objetosperdidos.entity.Estado;
 import com.upt.lp.objetosperdidos.entity.Utilizador;
 import com.upt.lp.objetosperdidos.repository.ChatRepository;
+import com.upt.lp.objetosperdidos.repository.DenunciaRepository;
 import com.upt.lp.objetosperdidos.repository.MensagemRepository; 
 
 
@@ -23,13 +24,15 @@ public class ChatService {
 	private final MensagemRepository mensagemRepository;
 	private final AnuncioService anuncioService;
 	private final UtilizadorService utilizadorService;
+	private final DenunciaRepository denunciaRepository;
 
-    public ChatService(ChatRepository chatRepository, MensagemRepository mensagemRepository, AnuncioService anuncioService, UtilizadorService utilizadorService) {
+    public ChatService(ChatRepository chatRepository, MensagemRepository mensagemRepository, AnuncioService anuncioService, UtilizadorService utilizadorService, DenunciaRepository denunciaRepository) {
     	
         this.chatRepository = chatRepository;
         this.mensagemRepository = mensagemRepository;
         this.anuncioService=anuncioService;
         this.utilizadorService = utilizadorService;
+        this.denunciaRepository=denunciaRepository;
     }
     
     
@@ -60,7 +63,18 @@ public class ChatService {
     	if(chatRepository.existsByAnuncio_IdAnuncioAndUtilizadores_IdUtilizador(anuncioId, interessadoId)) {
     		throw new ResponseStatusException(HttpStatus.CONFLICT, "Já reivindicaste este anuncio");
     	}
-    	return chatRepository.save(new Chat(anuncio, interessado));
+    	
+    	Chat chat = new Chat(anuncio, interessado);
+    	anuncio.addChat(chat);
+    	
+    	
+    	String textoInicial = (anuncio instanceof AnuncioEncontrado)
+    			? "Olá, acho que encontrou o meu pertence"
+    			: "Olá, eu acho que encontrei o seu pertence"
+    	chat.adicionarMensagem(new Mensagem (chat, interessado, textoInicial));
+    	
+    	
+    	return chatRepository.save(chat);
     			
 	 } 
  } 

@@ -24,7 +24,7 @@ public class Chat {
     private LocalDate dataCriacao;
 
     @JsonIgnore
-    @OneToMany(mappedBy = "chat", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "chat", cascade = CascadeType.ALL)
     private List<Mensagem> mensagens = new ArrayList<>();
 
     @JsonIgnore
@@ -36,6 +36,9 @@ public class Chat {
     )
     private List<Utilizador> utilizadores = new ArrayList<>();
     
+    public Chat() {
+    	
+    }
     
     public Chat(Anuncio anuncio, Utilizador interessado) {
         this.anuncio = anuncio;
@@ -68,8 +71,7 @@ public class Chat {
         mensagens.add(m);
         m.setChat(this);
 
-        if (m.getEmissor().getIdUtilizador() == anuncio.getUtilizador().getIdUtilizador()
-                && m.getTexto().equalsIgnoreCase("Este anuncio ficou resolvido")) {
+        if (m.getEmissor().getIdUtilizador() == anuncio.getUtilizador().getIdUtilizador() && m.getTexto().equalsIgnoreCase("Este anuncio ficou resolvido")) {
             anuncio.setEstado(Estado.RESOLVIDO);
             anuncio.setDataResolucao(LocalDate.now());
         }
