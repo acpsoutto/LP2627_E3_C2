@@ -13,23 +13,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.upt.lp.objetosperdidos.entity.Chat;
-import com.upt.lp.objetosperdidos.entity.Denuncia;
-import com.upt.lp.objetosperdidos.entity.Utilizador;
+import com.upt.lp.objetosperdidos.dto.ChatDTO;
+import com.upt.lp.objetosperdidos.dto.CriarDenunciaDTO;
+import com.upt.lp.objetosperdidos.dto.DenunciaDTO;
+import com.upt.lp.objetosperdidos.dto.UtilizadorDTO;
 import com.upt.lp.objetosperdidos.service.DenunciaService;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 
 @RestController
 @RequestMapping("/api/denuncias")
 public class DenunciaController {
-
-    public record CriarDenunciaRequest(
-            @NotNull Integer idDenunciante,
-            @NotNull Integer idDenunciado,
-            @NotNull Integer idChat
-    ) {}
 
     private final DenunciaService denunciaService;
 
@@ -38,41 +32,37 @@ public class DenunciaController {
     }
 
     @PostMapping
-    public ResponseEntity<Denuncia> criarDenuncia(@Valid @RequestBody CriarDenunciaRequest request) {
-        Denuncia criada = denunciaService.criarDenuncia(
-                request.idDenunciante(),
-                request.idDenunciado(),
-                request.idChat()
-        );
+    public ResponseEntity<DenunciaDTO> criarDenuncia(@Valid @RequestBody CriarDenunciaDTO dto) {
+        DenunciaDTO criada = denunciaService.criarDenuncia(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(criada);
     }
 
     @GetMapping
-    public ResponseEntity<List<Denuncia>> listarDenuncias() {
+    public ResponseEntity<List<DenunciaDTO>> listarDenuncias() {
         return ResponseEntity.ok(denunciaService.listarTodas());
     }
 
     @GetMapping("/pendentes")
-    public ResponseEntity<List<Denuncia>> listarPendentes() {
+    public ResponseEntity<List<DenunciaDTO>> listarPendentes() {
         return ResponseEntity.ok(denunciaService.listarPendentes());
     }
 
     @GetMapping("/chats-pendentes")
-    public ResponseEntity<List<Chat>> listarChatsDenunciadosPendentes() {
-        return ResponseEntity.ok(denunciaService.listarChatsDenunciadosPendentes());
+    public ResponseEntity<List<ChatDTO>> listarChatsDenunciadosPendentes() {
+        return ResponseEntity.ok(denunciaService.listarChatsDenunciadosPendentesDTO());
     }
 
     @PatchMapping("/{idDenuncia}/resolver")
-    public ResponseEntity<Denuncia> resolverDenuncia(
+    public ResponseEntity<DenunciaDTO> resolverDenuncia(
             @PathVariable int idDenuncia,
             @RequestParam int opcao) {
-        Denuncia resolvida = denunciaService.resolverDenuncia(idDenuncia, opcao);
+        DenunciaDTO resolvida = denunciaService.resolverDenunciaDTO(idDenuncia, opcao);
         return ResponseEntity.ok(resolvida);
     }
 
     @PatchMapping("/utilizadores/{idUtilizador}/banir")
-    public ResponseEntity<Utilizador> banirUtilizadorDiretamente(@PathVariable int idUtilizador) {
-        Utilizador banido = denunciaService.banirUtilizadorDiretamente(idUtilizador);
+    public ResponseEntity<UtilizadorDTO> banirUtilizadorDiretamente(@PathVariable int idUtilizador) {
+        UtilizadorDTO banido = denunciaService.banirUtilizadorDiretamenteDTO(idUtilizador);
         return ResponseEntity.ok(banido);
     }
 }

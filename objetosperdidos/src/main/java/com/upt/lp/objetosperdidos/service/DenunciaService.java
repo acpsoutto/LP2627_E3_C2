@@ -5,11 +5,18 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.upt.lp.objetosperdidos.dto.ChatDTO;
+import com.upt.lp.objetosperdidos.dto.CriarDenunciaDTO;
+import com.upt.lp.objetosperdidos.dto.DenunciaDTO;
+import com.upt.lp.objetosperdidos.dto.UtilizadorDTO;
 import com.upt.lp.objetosperdidos.entity.Chat;
 import com.upt.lp.objetosperdidos.entity.Denuncia;
 import com.upt.lp.objetosperdidos.entity.Estado;
 import com.upt.lp.objetosperdidos.entity.TipoUtilizador;
 import com.upt.lp.objetosperdidos.entity.Utilizador;
+import com.upt.lp.objetosperdidos.mapper.ChatMapper;
+import com.upt.lp.objetosperdidos.mapper.DenunciaMapper;
+import com.upt.lp.objetosperdidos.mapper.UtilizadorMapper;
 import com.upt.lp.objetosperdidos.repository.ChatRepository;
 import com.upt.lp.objetosperdidos.repository.DenunciaRepository;
 import com.upt.lp.objetosperdidos.repository.UtilizadorRepository;
@@ -55,16 +62,26 @@ public class DenunciaService {
         return denunciaRepository.save(denuncia);
     }
 
-    public List<Denuncia> listarTodas() {
-        return denunciaRepository.findAll();
+    @Transactional
+    public DenunciaDTO criarDenuncia(CriarDenunciaDTO dto) {
+    	Denuncia guardada = criarDenuncia(dto.idDenunciante(), dto.idDenunciado(), dto.idChat());
+    	return DenunciaMapper.toDTO(guardada);
+    }
+    
+    public List<DenunciaDTO> listarTodas() {
+        return denunciaRepository.findAll().stream().map(DenunciaDTO::fromEntity).toList();
     }
 
-    public List<Denuncia> listarPendentes() {
-        return denunciaRepository.findByEstado(Estado.PENDENTE);
+    public List<DenunciaDTO> listarPendentes() {
+        return denunciaRepository.findByEstado(Estado.PENDENTE).stream().map(DenunciaDTO::fromEntity).toList();
     }
 
     public List<Chat> listarChatsDenunciadosPendentes() {
         return denunciaRepository.findChatsComDenunciasPorEstado(Estado.PENDENTE);
+    }
+    
+    public List<ChatDTO> listarChatsDenunciadosPendentesDTO(){
+    	return listarChatsDenunciadosPendentes().stream().map(ChatMapper::toDTO).toList();
     }
 
     @Transactional
@@ -96,6 +113,12 @@ public class DenunciaService {
 
         return guardada;
     }
+    
+    @Transactional
+    public DenunciaDTO resolverDenunciaDTO(int idDenuncia, int opcao) {
+    	Denuncia guardada = resolverDenuncia(idDenuncia, opcao);
+    	return DenunciaMapper.toDTO(guardada);
+    }
 
     @Transactional
     public Utilizador atualizarBanUtilizador(int idUtilizador) {
@@ -123,5 +146,10 @@ public class DenunciaService {
         }
 
         return utilizador;
+    }
+    
+    public UtilizadorDTO banirUtilizadorDiretamenteDTO(int idUtilizador) {
+    	Utilizador utilizador = banirUtilizadorDiretamente(idUtilizador);
+    	return UtilizadorMapper.toDTO(utilizador);
     }
 }
