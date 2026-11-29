@@ -12,6 +12,7 @@ import org.passay.PasswordData;
 import org.passay.PasswordValidator;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.upt.lp.objetosperdidos.dto.UtilizadorDadosDTO;
@@ -48,16 +49,18 @@ public class UtilizadorService {
         }
     }
     
+    @Transactional(readOnly = true)
     public List<Utilizador> getAllUtilizadores() {
         return utilizadorRepository.findAll();
     }
 
+    @Transactional(readOnly = true)
     public Utilizador getUtilizador(Integer id) {
         return utilizadorRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilizador não encontrado"));
     }
     
-    //REVER METODO
+    @Transactional
     public Utilizador registrar(UtilizadorDadosDTO dados) {
         if (dados.nome() == null || dados.nome().isBlank()
                 || dados.email() == null || dados.email().isBlank()
@@ -91,8 +94,6 @@ public class UtilizadorService {
         return utilizadorRepository.save(novo);
     }
 
-    
-    //REVER
     public Utilizador autenticar(String email, String password) {
         if (email == null || email.isBlank() || password == null || password.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email e password são obrigatórios.");
@@ -119,14 +120,19 @@ public class UtilizadorService {
         return u;
     }
 
-    //REVER METODO
-    public Utilizador atualizarDadosPessoais(Integer id, UtilizadorDadosDTO dados) {        Utilizador existente = getUtilizador(id);
+    @Transactional
+    public Utilizador atualizarDadosPessoais(Integer id, UtilizadorDadosDTO dados) {        
+    	Utilizador existente = getAtivo(id);
 
         String novoNome = dados.nome() != null ? dados.nome().trim() : null;
         String novoEmail = dados.email() != null ? dados.email().trim() : null;
         String novaPassword = dados.password();
 
         // 1. Validar tudo primeiro
+        if (novoNome != null && novoNome.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nome demasiado longo (máx. 100 caracteres).");
+        }
+
         if (novoEmail != null && !novoEmail.isEmpty()) {
             if (!emailValido(novoEmail)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato de email inválido.");
@@ -156,6 +162,7 @@ public class UtilizadorService {
         return utilizadorRepository.save(existente);
     }
 
+    @Transactional
     public void deleteUtilizador(Integer id) {
         Utilizador existente = getUtilizador(id);
         try {
@@ -179,6 +186,7 @@ public class UtilizadorService {
         return BCrypt.hashpw(password, BCrypt.gensalt());
     }
     
+  
     public Utilizador getAtivo(Integer id) {
         Utilizador u = getUtilizador(id);
         if (u.getTipo() == TipoUtilizador.BANIDO) {

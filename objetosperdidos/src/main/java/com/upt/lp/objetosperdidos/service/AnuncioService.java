@@ -20,11 +20,11 @@ import com.upt.lp.objetosperdidos.mapper.AnuncioMapper;
 public class AnuncioService {
 
 	private final AnuncioRepository repo;
-	private final UtilizadorService utilizadorRepo;
+	private final UtilizadorService utilizadorService;
 
-	public AnuncioService(AnuncioRepository repo, UtilizadorService utilizadorRepo) {
+	public AnuncioService(AnuncioRepository repo, UtilizadorService utilizadorService) {
 		this.repo = repo;
-		this.utilizadorRepo = utilizadorRepo;
+		this.utilizadorService = utilizadorService;
 	}
 
 	@Transactional(readOnly = true)
@@ -42,7 +42,7 @@ public class AnuncioService {
 
 	@Transactional(readOnly = true)
     public List<Response> listarPorUtilizador(int utilizadorId) {
-        utilizadorRepo.getUtilizador(utilizadorId);
+        utilizadorService.getUtilizador(utilizadorId);
         return repo.findByUtilizador_IdUtilizador(utilizadorId).stream()
                 .filter(a -> !isApagado(a))
                 .map(AnuncioMapper::toDTO)
@@ -66,7 +66,7 @@ public class AnuncioService {
 
 	@Transactional
 	public Response criar(Request r) {
-		Utilizador u = utilizadorRepo.getAtivo(r.utilizadorId());
+		Utilizador u = utilizadorService.getAtivo(r.utilizadorId());
 
 		String titulo = r.titulo().trim();
 		String descricao = r.descricao().trim();
@@ -82,7 +82,7 @@ public class AnuncioService {
 
 	@Transactional
 	public Response atualizar(int id, Request r) {
-		utilizadorRepo.getAtivo(r.utilizadorId());
+		utilizadorService.getAtivo(r.utilizadorId());
 		Anuncio a = getAnuncio(id);
 		verificarPublicador(a, r.utilizadorId());
 		if (r.tipo() != AnuncioMapper.tipoDe(a)) {
@@ -105,7 +105,7 @@ public class AnuncioService {
 	/** Apagar = eliminação lógica (estados APAGADO_*). */
 	@Transactional
 	public void apagar(int id, int utilizadorId) {
-		utilizadorRepo.getAtivo(utilizadorId);
+		utilizadorService.getAtivo(utilizadorId);
 		Anuncio a = getAnuncio(id);
 		verificarPublicador(a, utilizadorId);
 		a.setEstado(a.getEstado() == Estado.RESOLVIDO ? Estado.APAGADO_RESOLVIDO : Estado.APAGADO_PENDENTE);

@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import com.upt.lp.objetosperdidos.dto.AnuncioDTO.Request;
 import com.upt.lp.objetosperdidos.dto.AnuncioDTO.Response;
@@ -27,6 +28,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/anuncios")
+@Tag(name = "Anúncios", description = "Gestão de anúncios de objetos encontrados e perdidos")
 public class AnuncioController {
 
 	private final AnuncioService service;
@@ -123,7 +125,7 @@ public class AnuncioController {
 		    })
 	@DeleteMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	public void apagar(@PathVariable int id, @RequestParam int utilizadorId) {
+	public void apagar(@PathVariable int id, @Parameter(description = "ID do utilizador publicador") @RequestParam int utilizadorId) {
 		service.apagar(id, utilizadorId);
 	}
 }

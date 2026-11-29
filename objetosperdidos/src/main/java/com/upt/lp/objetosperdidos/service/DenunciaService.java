@@ -60,7 +60,7 @@ public class DenunciaService {
         }
         
         if (denunciaRepository.existsByDenunciante_IdUtilizadorAndChat_IdChat(dto.idDenunciante(), dto.idChat())) {
-            throw new IllegalStateException("Já existe uma denúncia deste utilizador neste chat.");
+        	throw new ResponseStatusException(HttpStatus.CONFLICT,"Já existe uma denúncia deste utilizador neste chat.");
         }
       
         Utilizador denunciado = chat.getUtilizador().stream()
@@ -80,11 +80,13 @@ public class DenunciaService {
         return DenunciaMapper.toDTO(d);
     }
     
+    @Transactional
     public List<DenunciaDTO> listarTodas(int gestorId) {
         utilizadorService.exigirGestor(gestorId);
     	return denunciaRepository.findAll().stream().map(DenunciaMapper::toDTO).toList();
     }
 
+    @Transactional
     public List<DenunciaDTO> listarPendentes(int gestorId) {
         utilizadorService.exigirGestor(gestorId);
     	return denunciaRepository.findByEstado(Estado.PENDENTE).stream().map(DenunciaMapper::toDTO).toList();
@@ -140,6 +142,7 @@ public class DenunciaService {
         return UtilizadorMapper.toDTO(utilizador);
     }
     
+    @Transactional
     private void executarBanimento(Utilizador utilizador) {
         utilizador.setTipo(TipoUtilizador.BANIDO);
         utilizadorRepository.save(utilizador);

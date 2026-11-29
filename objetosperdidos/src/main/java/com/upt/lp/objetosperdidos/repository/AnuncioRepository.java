@@ -17,7 +17,7 @@ public interface AnuncioRepository extends JpaRepository<Anuncio, Integer> {
 			SELECT a FROM Anuncio a
 			WHERE a.estado = :estado
 			  AND (:categoria IS NULL OR a.categoria = :categoria)
-			  AND (:cor IS NULL OR LOWER(a.cor) = LOWER(:cor))
+			  AND (:cor IS NULL OR LOWER(a.cor)  LIKE LOWER(CONCAT('%', :cor, '%')))
 			  AND (:titulo IS NULL OR LOWER(a.titulo) LIKE LOWER(CONCAT('%', :titulo, '%')))
 			ORDER BY a.dataPublicacao DESC, a.idAnuncio DESC
 			""")
