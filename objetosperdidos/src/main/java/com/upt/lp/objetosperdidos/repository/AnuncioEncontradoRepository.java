@@ -27,7 +27,7 @@ public interface AnuncioEncontradoRepository extends JpaRepository<AnuncioEncont
 			@Param("cor") String cor,
 			@Param("titulo") String titulo);
 	
-	long countByDataPublicacaoBetween(LocalDate inicio, LocalDate fim);
+	int countByDataPublicacaoBetween(LocalDate inicio, LocalDate fim);
 
 	@Query("select a.categoria, count(a) from AnuncioEncontrado a " +
 	       "where a.dataPublicacao >= :inicio and a.dataPublicacao <= :fim " +

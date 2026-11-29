@@ -180,6 +180,7 @@ public class UtilizadorService {
     private String gerarHash(String password) {
         return BCrypt.hashpw(password, BCrypt.gensalt());
     }
+    
     public Utilizador getAtivo(Integer id) {
         Utilizador u = getUtilizador(id);
         if (u.getTipo() == TipoUtilizador.BANIDO) {
@@ -187,6 +188,13 @@ public class UtilizadorService {
         }
         return u;
     }
+    
+    public void exigirGestor(int gestorId) {
+		if (getAtivo(gestorId).getTipo() != TipoUtilizador.GESTOR) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso restrito a gestores");
+		}
+	}
+    
     public Utilizador alterarTipo(Integer idGestor, Integer idAlvo, TipoUtilizador novoTipo) {
         Utilizador gestor = getUtilizador(idGestor);
         if (gestor.getTipo() != TipoUtilizador.GESTOR) {

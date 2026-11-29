@@ -26,8 +26,8 @@ public interface AnuncioPerdidoRepository extends JpaRepository<AnuncioPerdido, 
 			@Param("cor") String cor,
 			@Param("titulo") String titulo);
 	
-	long countByDataPublicacaoBetween(LocalDate inicio, LocalDate fim);
-	long countByDataPublicacaoBetweenAndEstadoIn(LocalDate inicio, LocalDate fim, List<Estado> estados);
+	int countByDataPublicacaoBetween(LocalDate inicio, LocalDate fim);
+	int countByDataPublicacaoBetweenAndEstadoIn(LocalDate inicio, LocalDate fim, List<Estado> estados);
 
 	@Query("select a.categoria, count(a) from AnuncioPerdido a " +
 	       "where a.dataPublicacao >= :inicio and a.dataPublicacao <= :fim " +
