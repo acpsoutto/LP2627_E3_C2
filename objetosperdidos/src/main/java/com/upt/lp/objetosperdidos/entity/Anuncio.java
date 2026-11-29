@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import jakarta.persistence.*;
-
+import com.fasterxml.jackson.annotation.JsonIgnore;
 /**
  * Classe base abstrata dos anúncios da aplicação.
  * <p>
@@ -47,7 +47,7 @@ public abstract class Anuncio {
 	
 	/** Estado do anúncio (PENDENTE ou RESOLVIDO). Guardado na base de dados como texto. */
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, length = 10)
+	@Column(nullable = false, length = 20)
 	private Estado estado;
 	
 	/** Descrição do objeto. Obrigatória, com um máximo de 500 caracteres. */
@@ -67,6 +67,7 @@ public abstract class Anuncio {
 	private LocalDate dataResolucao;
 	
 	/** Chats iniciados a partir deste anúncio. */
+	@JsonIgnore
 	@OneToMany(mappedBy = "anuncio", cascade = CascadeType.ALL)
 	private List <Chat> chats = new ArrayList<>();
 	

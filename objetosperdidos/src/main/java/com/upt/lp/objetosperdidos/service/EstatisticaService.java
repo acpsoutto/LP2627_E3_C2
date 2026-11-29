@@ -53,14 +53,13 @@ public class EstatisticaService {
 		
 		int perdidos = anuncioPerdidoRepository.countByDataPublicacaoBetween(dataInicio, dataFim);
 		int encontrados = anuncioEncontradoRepository.countByDataPublicacaoBetween(dataInicio, dataFim);
-		int resolvidos = anuncioPerdidoRepository.countByDataPublicacaoBetweenAndEstadoIn(
-			dataInicio, dataFim, List.of(Estado.RESOLVIDO, Estado.APAGADO_RESOLVIDO));
+		int resolvidos = anuncioPerdidoRepository.countByDataPublicacaoBetweenAndEstadoIn(dataInicio, dataFim, List.of(Estado.RESOLVIDO, Estado.APAGADO_RESOLVIDO));
 
 		String catPerdida = formatarCategoriaTop(anuncioPerdidoRepository.categoriaMaisFrequente(dataInicio, dataFim));
 		String catEncontrada = formatarCategoriaTop(anuncioEncontradoRepository.categoriaMaisFrequente(dataInicio, dataFim));
 
 		int totalDenuncias = denunciaRepository.countByDataHoraGreaterThanEqualAndDataHoraLessThan(desde, ate);
-		int denunciasAceites = denunciaRepository.counByEstadoAndDataHoraGreaterThanEqualAndDataHoraLessThan(desde,ate);
+		int denunciasAceites = denunciaRepository.countByEstadoAndDataHoraGreaterThanEqualAndDataHoraLessThan(Estado.ACEITE,desde, ate);
 		
 		int utilizadoresBanidos = utilizadorRepository.countByTipo(TipoUtilizador.BANIDO);
 

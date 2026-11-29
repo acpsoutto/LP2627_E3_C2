@@ -13,8 +13,10 @@ public record DenunciaDTO(
 		int idDenunciado,
 		String nomeDenunciado,
 		int idChat,
+		String motivo,
 		Estado estado,
 		LocalDateTime dataHora
+		
 ){
 	public static DenunciaDTO fromEntity(Denuncia d) {
 		return new DenunciaDTO(
@@ -24,6 +26,7 @@ public record DenunciaDTO(
 				d.getDenunciado() != null ? d.getDenunciado().getIdUtilizador() : 0,
 				d.getDenunciado() != null ? d.getDenunciado().getNome() : null,
 				d.getChat() != null ? d.getChat().getIdChat() : 0,
+				d.getMotivo(),
 				d.getEstado(),
 				d.getDataHora()
 				);

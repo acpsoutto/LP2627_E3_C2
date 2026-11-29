@@ -25,4 +25,6 @@ public interface AnuncioRepository extends JpaRepository<Anuncio, Integer> {
 			@Param("categoria") Categoria categoria,
 			@Param("cor") String cor,
 			@Param("titulo") String titulo);
+	
+	List<Anuncio> findByUtilizador_IdUtilizador(int idUtilizador);
 }
