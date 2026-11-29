@@ -13,5 +13,5 @@ public interface UtilizadorRepository extends JpaRepository<Utilizador, Integer>
 
     boolean existsByEmail(String email);
 
-    long countByTipo(TipoUtilizador tipo);
+    int countByTipo(TipoUtilizador tipo);
 }
