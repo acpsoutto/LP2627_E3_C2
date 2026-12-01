@@ -2,8 +2,6 @@ package com.upt.lp.objetosperdidos.controller;
 
 import java.net.URI;
 import java.util.List;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -110,21 +108,5 @@ public class UtilizadorController {
     public UtilizadorDTO atualizar(@PathVariable Integer id,
                                    @RequestBody UtilizadorDadosDTO dados) {
         return UtilizadorMapper.toDTO(utilizadorService.atualizarDadosPessoais(id, dados));
-    }
-    
-    @Operation(summary = "Apaga um utilizador")
-    @ApiResponses({
-    	@ApiResponse(responseCode = "204", description = "Utilizador removido"),
-        @ApiResponse(responseCode = "404", description = "Utilizador não encontrado",
-    	            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-    	@ApiResponse(responseCode = "409", description = "Utilizador tem anúncios ou chats associados",
-    	            content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
-    })
-    @DeleteMapping("/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    
-    public void delete(
-            @Parameter(description = "ID do utilizador") @PathVariable Integer id) {
-        utilizadorService.deleteUtilizador(id);
     }
 }

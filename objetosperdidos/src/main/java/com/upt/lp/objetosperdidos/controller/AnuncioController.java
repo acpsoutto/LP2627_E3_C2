@@ -98,22 +98,6 @@ public class AnuncioController {
 		return ResponseEntity.created(location).body(criado);
 	}
 
-	 @Operation(summary = "Atualizar um anúncio existente")
-	    @ApiResponses({
-	        @ApiResponse(responseCode = "200", description = "Anúncio atualizado",
-	            content = @Content(mediaType = "application/json", schema = @Schema(implementation = Response.class))),
-	        @ApiResponse(responseCode = "400", description = "Dados inválidos ou tentativa de alterar o tipo",
-	            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-	        @ApiResponse(responseCode = "403", description = "Utilizador banido ou não é o publicador",
-	            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-	        @ApiResponse(responseCode = "404", description = "Anúncio ou utilizador não encontrado",
-	            content = @Content(mediaType = "application/json", schema = @Schema(type = "object")))
-	    })
-	@PutMapping("/{id}")
-	public Response atualizar(@PathVariable int id, @Valid @RequestBody Request r) {
-		return service.atualizar(id, r);
-	}
-
 	 @Operation(summary = "Eliminar logicamente um anúncio (US12)",
 		        description = "Apenas o dono ativo pode eliminar. Altera o estado para APAGADO_PENDENTE ou APAGADO_RESOLVIDO.")
 		    @ApiResponses({
