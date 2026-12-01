@@ -162,18 +162,6 @@ public class UtilizadorService {
         return utilizadorRepository.save(existente);
     }
 
-    @Transactional
-    public void deleteUtilizador(Integer id) {
-        Utilizador existente = getUtilizador(id);
-        try {
-            utilizadorRepository.delete(existente);
-            utilizadorRepository.flush();
-        } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Não é possível apagar um utilizador com anúncios ou chats associados.");
-        }
-    }
-
     private boolean emailValido(String email) {
         return email != null && email.length() <= 100 && validadorEmail.isValid(email);
     }

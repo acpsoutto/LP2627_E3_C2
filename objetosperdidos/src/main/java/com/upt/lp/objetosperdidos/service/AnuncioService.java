@@ -80,28 +80,6 @@ public class AnuncioService {
 		return AnuncioMapper.toDTO(repo.save(a));
 	}
 
-	@Transactional
-	public Response atualizar(int id, Request r) {
-		utilizadorService.getAtivo(r.utilizadorId());
-		Anuncio a = getAnuncio(id);
-		verificarPublicador(a, r.utilizadorId());
-		if (r.tipo() != AnuncioMapper.tipoDe(a)) {
-			throw erro(HttpStatus.BAD_REQUEST, "Não é possível mudar o tipo do anúncio");
-		}
-
-		a.setTitulo(r.titulo().trim());
-		a.setCategoria(r.categoria());
-		a.setCor(r.cor().trim());
-		a.setDescricao(r.descricao().trim());
-
-		if (a instanceof AnuncioEncontrado e) {
-			e.setLocalizacao(exigirLocalizacao(r));
-		} else if (a instanceof AnuncioPerdido p) {
-			p.setDataPerda(exigirDataPerda(r));
-		}
-		return AnuncioMapper.toDTO(repo.save(a));
-	}
-
 	/** Apagar = eliminação lógica (estados APAGADO_*). */
 	@Transactional
 	public void apagar(int id, int utilizadorId) {
