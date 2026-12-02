@@ -14,16 +14,35 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.upt.lp.objetosperdidos.dto.EstatisticaDTO;
 import com.upt.lp.objetosperdidos.service.EstatisticaService;
 
+/**
+ * Controlador REST responsável pela consulta dos indicadores estatísticos
+ * da plataforma ({@code /api/estatisticas}), restrito a gestores (US13).
+ */
 @RestController
 @RequestMapping("/api/estatisticas")
 @Tag(name = "Estatísticas", description = "Indicadores estatísticos para o gestor")
 public class EstatisticaController {
 	private final EstatisticaService estatisticaService;
 
+	/**
+	 * Construtor com injeção de dependências.
+	 *
+	 * @param estatisticaService: serviço de estatísticas
+	 */
+
 	public EstatisticaController(EstatisticaService estatisticaService) {
 		this.estatisticaService = estatisticaService;
 	}
 	
+	/**
+	 * Devolve os indicadores estatísticos para o intervalo de datas especificado
+	 * (ou dos últimos 30 dias até hoje, caso as datas sejam omitidas).
+	 *
+	 * @param gestorId identificador do gestor que solicita as estatísticas
+	 * @param inicio   data de início no formato {@code AAAA-MM-DD} (opcional)
+	 * @param fim      data de fim no formato {@code AAAA-MM-DD} (opcional)
+	 * @return DTO com os indicadores estatísticos calculados
+	 */
 	@Operation(summary = "Visualizar indicadores estatísticos (US13)",
 	        description = "Restrito a GESTOR. Se inicio e fim forem omitidos, devolve os últimos 30 dias até hoje.")
 	    @ApiResponses({
