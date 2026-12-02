@@ -22,25 +22,52 @@ import com.upt.lp.objetosperdidos.repository.UtilizadorRepository;
 
 import jakarta.annotation.PostConstruct;
 
+/**
+ * Serviço com a lógica de negócio relativa aos utilizadores: registo,
+ * autenticação, atualização de dados pessoais e gestão de tipos de conta.
+ * <p>
+ * Os erros de negócio são sinalizados com (ResponseStatusException),
+ * que o Spring converte diretamente no código HTTP correspondente.
+ */
 @Service
 public class UtilizadorService {
-
+    /** Email da conta de gestor criada por omissão no arranque da aplicação. */
     private static final String GESTOR_EMAIL = "gestor@upt.pt";
+    /** Password inicial da conta de gestor criada por omissão. */
     private static final String GESTOR_PASSWORD = "Gestor@123";
-
+    /** Repositório de acesso aos dados dos utilizadores. */
     private final UtilizadorRepository utilizadorRepository;
+    /**
+     * Contador de tentativas de login falhadas, por email.
+     * <p>
+     * Guardado apenas em memória: é perdido quando a aplicação reinicia e não
+     * é partilhado entre várias instâncias.
+     */
     private final Map<String, Integer> tentativasPorEmail = new ConcurrentHashMap<>();
 
+    /** Validador de passwords: exige pelo menos 1 maiúscula e 1 carácter especial. */
     private final PasswordValidator validadorPassword = new PasswordValidator(
             new CharacterRule(EnglishCharacterData.UpperCase, 1),
             new CharacterRule(EnglishCharacterData.Special, 1)
     );
+    /** Validador do formato dos endereços de email. */
     private final EmailValidator validadorEmail = EmailValidator.getInstance();
 
+    /**
+     * Construtor.
+     *
+     * @param utilizadorRepository repositório de utilizadores
+     */
     public UtilizadorService(UtilizadorRepository utilizadorRepository) {
         this.utilizadorRepository = utilizadorRepository;
     }
 
+    /**
+     * Cria a conta de gestor por omissão, caso ainda não exista.
+     * <p>
+     * Executado automaticamente após a construção do serviço. A password inicial
+     * é guardada encriptada com BCrypt.
+     */
     @PostConstruct
     public void criarGestorSeNaoExistir() {
         if (!utilizadorRepository.existsByEmail(GESTOR_EMAIL)) {
@@ -49,17 +76,44 @@ public class UtilizadorService {
         }
     }
     
+    /**
+     * Devolve todos os utilizadores registados.
+     *
+     * @return lista de utilizadores (vazia se não existirem)
+     */
     @Transactional(readOnly = true)
     public List<Utilizador> getAllUtilizadores() {
         return utilizadorRepository.findAll();
     }
 
+    /**
+     * Procura um utilizador pelo identificador.
+     *
+     * @param id identificador do utilizador
+     * @return o utilizador encontrado
+     * @throws ResponseStatusException com estado 404 se não existir nenhum
+     *                                 utilizador com esse ID
+     */
     @Transactional(readOnly = true)
     public Utilizador getUtilizador(Integer id) {
         return utilizadorRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Utilizador não encontrado"));
     }
     
+    /**
+     * Regista um novo utilizador com conta do tipo (TipoUtilizador#NORMAL).
+     * <p>
+     * O nome e o email são aparados (trim) antes de serem validados e guardados.
+     * O tipo de conta é sempre definido pelo serviço, nunca pelo cliente, e a
+     * password é guardada encriptada com BCrypt.
+     *
+     * @param dados dados de registo (nome, email e password, todos obrigatórios)
+     * @return o utilizador criado e persistido
+     * @throws ResponseStatusException com estado 400 se faltar algum campo, se o nome
+     *                                 tiver mais de 100 caracteres, se o email for
+     *                                 inválido ou se a password não cumprir as regras
+     * @throws ResponseStatusException com estado 409 se o email já estiver registado
+     */
     @Transactional
     public Utilizador registrar(UtilizadorDadosDTO dados) {
         if (dados.nome() == null || dados.nome().isBlank()
@@ -94,6 +148,24 @@ public class UtilizadorService {
         return utilizadorRepository.save(novo);
     }
 
+    /**
+     * Autentica um utilizador através do email e da password.
+     * <p>
+     * Cada falha de credenciais (email inexistente ou password errada) incrementa
+     * um contador em memória associado ao email. À terceira falha consecutiva a
+     * resposta passa a indicar "Três tentativas falhadas" e o contador é reposto
+     * a zero; num login bem-sucedido o contador é removido.
+     * <p>
+     * A verificação do estado banido é feita só depois de a password ser validada.
+     *
+     * @param email    email do utilizador
+     * @param password password em texto simples
+     * @return o utilizador autenticado
+     * @throws ResponseStatusException com estado 400 se o email ou a password
+     *                                 estiverem em falta
+     * @throws ResponseStatusException com estado 401 se as credenciais forem inválidas
+     * @throws ResponseStatusException com estado 403 se a conta estiver banida
+     */
     public Utilizador autenticar(String email, String password) {
         if (email == null || email.isBlank() || password == null || password.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email e password são obrigatórios.");
@@ -120,6 +192,24 @@ public class UtilizadorService {
         return u;
     }
 
+    /**
+     * Atualiza os dados pessoais de um utilizador ativo.
+     * <p>
+     * Todas as validações são feitas antes de qualquer alteração. Só são
+     * alterados os campos preenchidos (não nulos nem vazios); nome e email são
+     * aparados e a nova password é guardada encriptada com BCrypt.
+     *
+     * @param id    identificador do utilizador a atualizar
+     * @param dados novos dados (campos não preenchidos são ignorados)
+     * @return o utilizador atualizado e persistido
+     * @throws ResponseStatusException com estado 400 se o nome for demasiado longo,
+     *                                 o email tiver formato inválido ou a password
+     *                                 não cumprir as regras
+     * @throws ResponseStatusException com estado 403 se o utilizador estiver banido
+     * @throws ResponseStatusException com estado 404 se o utilizador não existir
+     * @throws ResponseStatusException com estado 409 se o novo email já pertencer
+     *                                 a outro utilizador
+     */
     @Transactional
     public Utilizador atualizarDadosPessoais(Integer id, UtilizadorDadosDTO dados) {        
     	Utilizador existente = getAtivo(id);
@@ -162,19 +252,46 @@ public class UtilizadorService {
         return utilizadorRepository.save(existente);
     }
 
+    /**
+     * Verifica se um email é válido: não nulo, com no máximo 100 caracteres
+     * (limite da coluna na base de dados) e com formato correto.
+     *
+     * @param email email a validar
+     * @return (true) se o email for válido, (false) caso contrário
+     */
     private boolean emailValido(String email) {
         return email != null && email.length() <= 100 && validadorEmail.isValid(email);
     }
 
+    /**
+     * Verifica se uma password cumpre as regras de complexidade
+     * (pelo menos 1 maiúscula e 1 carácter especial).
+     *
+     * @param password password em texto simples
+     * @return (true) se a password for válida, (false) caso contrário
+     */
     private boolean passwordValida(String password) {
         return validadorPassword.validate(new PasswordData(password)).isValid();
     }
 
+    /**
+     * Gera o hash BCrypt de uma password, com um salt aleatório.
+     *
+     * @param password password em texto simples
+     * @return hash BCrypt a guardar na base de dados
+     */
     private String gerarHash(String password) {
         return BCrypt.hashpw(password, BCrypt.gensalt());
     }
     
-  
+    /**
+     * Devolve um utilizador, garantindo que não está banido.
+     *
+     * @param id identificador do utilizador
+     * @return o utilizador, se existir e não estiver banido
+     * @throws ResponseStatusException com estado 404 se o utilizador não existir
+     * @throws ResponseStatusException com estado 403 se o utilizador estiver banido
+     */
     public Utilizador getAtivo(Integer id) {
         Utilizador u = getUtilizador(id);
         if (u.getTipo() == TipoUtilizador.BANIDO) {
@@ -183,6 +300,14 @@ public class UtilizadorService {
         return u;
     }
     
+    /**
+     * Garante que o utilizador indicado é um gestor.
+     *
+     * @param id identificador do utilizador a verificar
+     * @return o utilizador, se for do tipo (TipoUtilizador#GESTOR)
+     * @throws ResponseStatusException com estado 404 se o utilizador não existir
+     * @throws ResponseStatusException com estado 403 se o utilizador não for gestor
+     */
     public Utilizador exigirGestor(Integer id) {
         Utilizador u = getUtilizador(id);
         if (u.getTipo() != TipoUtilizador.GESTOR) {
@@ -191,7 +316,20 @@ public class UtilizadorService {
         }
         return u;
     }
-    
+    /**
+     * Altera o tipo de conta de um utilizador (por exemplo, para o banir).
+     * <p>
+     * Só um gestor pode executar esta operação.
+     *
+     * @param idGestor identificador do gestor que realiza a operação
+     * @param idAlvo   identificador do utilizador cujo tipo vai ser alterado
+     * @param novoTipo novo tipo de conta
+     * @return o utilizador alvo, já atualizado e persistido
+     * @throws ResponseStatusException com estado 404 se o gestor ou o utilizador
+     *                                 alvo não existirem
+     * @throws ResponseStatusException com estado 403 se {@code idGestor} não
+     *                                 corresponder a um gestor
+     */
     public Utilizador alterarTipo(Integer idGestor, Integer idAlvo, TipoUtilizador novoTipo) {
     	exigirGestor(idGestor);
         Utilizador alvo = getUtilizador(idAlvo);
