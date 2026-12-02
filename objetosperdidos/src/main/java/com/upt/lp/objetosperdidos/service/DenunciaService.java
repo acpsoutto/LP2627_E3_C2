@@ -23,9 +23,16 @@ import com.upt.lp.objetosperdidos.repository.ChatRepository;
 import com.upt.lp.objetosperdidos.repository.DenunciaRepository;
 import com.upt.lp.objetosperdidos.repository.UtilizadorRepository;
 
+/**
+ * Serviço de negócio responsável pela criação, consulta e resolução de denúncias,
+ * bem como pela aplicação de sanções de banimento a utilizadores.
+ */
 @Service
 public class DenunciaService {
 
+	/**
+     * Número de denúncias aceites a partir do qual o utilizador denunciado é banido automaticamente.
+     */
     private static final int LIMITE_DENUNCIAS_BAN = 5;
 
     private final DenunciaRepository denunciaRepository;
@@ -34,7 +41,15 @@ public class DenunciaService {
     private final UtilizadorService utilizadorService;
     private final AnuncioService anuncioService;
     
-    
+    /**
+     * Constrói uma instância de {@code DenunciaService} com as dependências necessárias.
+     *
+     * @param denunciaRepository repositório de acesso a denúncias
+     * @param utilizadorRepository repositório de acesso a utilizadores
+     * @param chatRepository repositório de acesso a chats
+     * @param utilizadorService serviço de validação e consulta de utilizadores
+     * @param anuncioService serviço de gestão de anúncios para remoção lógica em caso de banimento
+     */
     public DenunciaService(
             DenunciaRepository denunciaRepository,
             UtilizadorRepository utilizadorRepository,
@@ -48,6 +63,13 @@ public class DenunciaService {
         this.anuncioService = anuncioService;
     }
 
+    /**
+     * Cria uma nova denúncia num chat após validar que o denunciante está ativo, pertence ao chat,
+     * não denuncia o mesmo chat mais do que uma vez e identifica o outro participante como denunciado.
+     *
+     * @param dto dados da denúncia a registar
+     * @return representação {@link DenunciaDTO} da denúncia guardada
+     */
     @Transactional
     public DenunciaDTO criarDenuncia(CriarDenunciaDTO dto) {
      	
@@ -72,6 +94,13 @@ public class DenunciaService {
         return DenunciaMapper.toDTO(guardada);
     }
     
+    /**
+     * Consulta uma denúncia pelo seu identificador, exigindo privilégios de gestor.
+     *
+     * @param idDenuncia identificador da denúncia
+     * @param gestorId identificador do gestor que efetua a consulta
+     * @return representação {@link DenunciaDTO} da denúncia encontrada
+     */
     @Transactional(readOnly = true)
     public DenunciaDTO obterPorId(int idDenuncia, int gestorId) {
         utilizadorService.exigirGestor(gestorId);
@@ -80,24 +109,51 @@ public class DenunciaService {
         return DenunciaMapper.toDTO(d);
     }
     
+    /**
+     * Lista todas as denúncias registadas, exigindo privilégios de gestor.
+     *
+     * @param gestorId identificador do gestor que efetua a listagem
+     * @return lista de todas as denúncias em formato {@link DenunciaDTO}
+     */
     @Transactional
     public List<DenunciaDTO> listarTodas(int gestorId) {
         utilizadorService.exigirGestor(gestorId);
     	return denunciaRepository.findAll().stream().map(DenunciaMapper::toDTO).toList();
     }
 
+    /**
+     * Lista todas as denúncias no estado {@code PENDENTE}, exigindo privilégios de gestor.
+     *
+     * @param gestorId identificador do gestor que efetua a consulta
+     * @return lista de denúncias pendentes em formato {@link DenunciaDTO}
+     */
     @Transactional
     public List<DenunciaDTO> listarPendentes(int gestorId) {
         utilizadorService.exigirGestor(gestorId);
     	return denunciaRepository.findByEstado(Estado.PENDENTE).stream().map(DenunciaMapper::toDTO).toList();
     }
 
+    /**
+     * Lista os chats com denúncias pendentes elegíveis para análise do gestor.
+     *
+     * @param gestorId identificador do gestor que efetua a consulta
+     * @return lista de chats em formato {@link ChatDTO}
+     */
     @Transactional(readOnly = true)
     public List<ChatDTO> listarChatsDenunciadosPendentesDTO(int gestorId){
     	utilizadorService.exigirGestor(gestorId);
     	return denunciaRepository.findChatsComDenunciasElegiveisParaGestor(Estado.PENDENTE).stream().map(ChatMapper::toDTO).toList();
     }
 
+    /**
+     * Resolve uma denúncia pendente para {@code ACEITE} ou {@code DESCARTADO} e, caso o estado seja
+     * {@code ACEITE} e o denunciado atinja o limite de denúncias aceites, executa o banimento automático.
+     *
+     * @param idDenuncia identificador da denúncia a resolver
+     * @param gestorId identificador do gestor que resolve a denúncia
+     * @param novoEstado novo estado a atribuir à denúncia
+     * @return representação atualizada da denúncia em formato {@link DenunciaDTO}
+     */
     @Transactional
     public DenunciaDTO resolverDenunciaDTO(int idDenuncia, int gestorId, Estado novoEstado) {
         utilizadorService.exigirGestor(gestorId);
@@ -125,6 +181,13 @@ public class DenunciaService {
         return DenunciaMapper.toDTO(guardada);
     }
 
+    /**
+     * Bane diretamente um utilizador ativo (não gestor e ainda não banido), exigindo privilégios de gestor.
+     *
+     * @param idUtilizador identificador do utilizador a banir
+     * @param gestorId identificador do gestor que executa o banimento
+     * @return dados atualizados do utilizador banido em formato {@link UtilizadorDTO}
+     */
     @Transactional
     public UtilizadorDTO banirUtilizadorDiretamenteDTO(int idUtilizador, int gestorId) {
         utilizadorService.exigirGestor(gestorId);
@@ -142,6 +205,12 @@ public class DenunciaService {
         return UtilizadorMapper.toDTO(utilizador);
     }
     
+    /**
+     * Marca o utilizador como {@code BANIDO}, aceita as suas denúncias pendentes e apaga logicamente
+     * os anúncios associados ao mesmo.
+     *
+     * @param utilizador entidade {@link Utilizador} a banir
+     */
     @Transactional
     private void executarBanimento(Utilizador utilizador) {
         utilizador.setTipo(TipoUtilizador.BANIDO);
