@@ -13,7 +13,10 @@ import com.upt.lp.objetosperdidos.repository.DenunciaRepository;
 import com.upt.lp.objetosperdidos.repository.MensagemRepository; 
 
 
-
+/**
+ * Camada de serviço responsável pela lógica de negócio dos {@link Chat}s e {@link Mensagem}s,
+ * incluindo a reivindicação de anúncios, controlo de permissões e envio/leitura de mensagens.
+ */
 @Service
 public class ChatService {
 	
@@ -23,6 +26,16 @@ public class ChatService {
 	private final UtilizadorService utilizadorService;
 	private final DenunciaRepository denunciaRepository;
 
+	
+	/**
+     * Construtor com injeção de dependências.
+     *
+     * @param chatRepository     repositório de chats
+     * @param mensagemRepository repositório de mensagens
+     * @param anuncioService     serviço de anúncios
+     * @param utilizadorService  serviço de utilizadores
+     * @param denunciaRepository repositório de denúncias
+     */
     public ChatService(ChatRepository chatRepository, MensagemRepository mensagemRepository, AnuncioService anuncioService, UtilizadorService utilizadorService, DenunciaRepository denunciaRepository) {
     	
         this.chatRepository = chatRepository;
@@ -32,6 +45,14 @@ public class ChatService {
         this.denunciaRepository=denunciaRepository;
     }
     
+    
+    /**
+     * Obtém um chat pelo seu identificador.
+     *
+     * @param id identificador do chat
+     * @return entidade {@link Chat} encontrada
+     * @throws ResponseStatusException {@code 404 NOT_FOUND} se o chat não existir
+     */
     @Transactional(readOnly = true)
     public Chat getChat(int id) {
 		return chatRepository.findById(id)
@@ -39,6 +60,15 @@ public class ChatService {
 	 } 
     
     
+    /**
+     * Devolve os chats ativos de um utilizador: apenas chats cujos anúncios ainda estejam
+     * em estado {@link Estado#PENDENTE} e nos quais nenhum participante esteja {@link TipoUtilizador#BANIDO}.
+     *
+     * @param utilizadorId identificador do utilizador
+     * @return lista de chats ativos do utilizador
+     * @throws ResponseStatusException {@code 403 FORBIDDEN} se o utilizador estiver banido;
+     *                                 {@code 404 NOT_FOUND} se o utilizador não existir
+     */
     @Transactional(readOnly = true)
     public List<Chat> getChatsDoUtilizador(int utilizadorId) {
         utilizadorService.getAtivo(utilizadorId);
@@ -49,7 +79,18 @@ public class ChatService {
     }
 	
 	
-	//Reinvidicar um anuncio : cria o chat entre o dono e o interessado
+    /**
+	 * Reivindica um anúncio criando um novo {@link Chat} entre o publicador e o interessado
+	 * e enviando automaticamente a primeira mensagem adequada ao tipo de anúncio.
+	 *
+	 * @param anuncioId     identificador do anúncio a reivindicar
+	 * @param interessadoId identificador do utilizador interessado
+	 * @return entidade {@link Chat} criada e persistida
+	 * @throws ResponseStatusException {@code 400 BAD_REQUEST} se o interessado for o próprio publicador;
+	 *                                 {@code 403 FORBIDDEN} se o interessado estiver banido;
+	 *                                 {@code 404 NOT_FOUND} se o anúncio ou utilizador não existir;
+	 *                                 {@code 409 CONFLICT} se o anúncio já não estiver pendente ou já existir chat
+	 */
     @Transactional
 	public Chat criarChat(int anuncioId, int interessadoId) { 
     	Anuncio anuncio = anuncioService.getAnuncio(anuncioId);
@@ -79,6 +120,19 @@ public class ChatService {
     			
 	 }
     
+    
+    
+    /**
+     * Devolve o histórico de mensagens de um chat ordenadas por hora crescente.
+     * Permite acesso aos participantes do chat ou a um {@link TipoUtilizador#GESTOR} caso o chat
+     * envolva um utilizador denunciado com 3 ou mais denúncias acumuladas.
+     *
+     * @param chatId       identificador do chat
+     * @param utilizadorId identificador do utilizador que solicita a leitura
+     * @return lista ordenada de mensagens do chat
+     * @throws ResponseStatusException {@code 403 FORBIDDEN} se o utilizador não tiver permissão ou estiver banido;
+     *                                 {@code 404 NOT_FOUND} se o chat ou utilizador não existir
+     */
     @Transactional(readOnly = true)
     public List<Mensagem> getMensagens(int chatId, int utilizadorId) {
         Chat chat = getChat(chatId);
@@ -92,6 +146,21 @@ public class ChatService {
         }
         return mensagemRepository.findByChat_IdChatOrderByHoraAsc(chatId);
     }
+
+    
+    /**
+     * Envia uma nova mensagem num chat, validando o texto, a participação do emissor
+     * e a ausência de participantes banidos. Se o publicador enviar a frase de resolução,
+     * o anúncio associado passa automaticamente a {@link Estado#RESOLVIDO}.
+     *
+     * @param chatId    identificador do chat
+     * @param emissorId identificador do utilizador emissor
+     * @param texto     conteúdo da mensagem (obrigatório, máx. 500 caracteres)
+     * @return entidade {@link Mensagem} criada e persistida
+     * @throws ResponseStatusException {@code 400 BAD_REQUEST} se o texto for vazio ou exceder 500 caracteres;
+     *                                 {@code 403 FORBIDDEN} se o emissor não pertencer ao chat ou houver participante banido;
+     *                                 {@code 404 NOT_FOUND} se o chat ou emissor não existir
+     */
 
     @Transactional
     public Mensagem enviarMensagem(int chatId, int emissorId, String texto) {

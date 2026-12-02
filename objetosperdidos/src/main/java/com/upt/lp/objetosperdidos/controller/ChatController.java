@@ -32,6 +32,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+
+/**
+ * Controller responsável pelos endpoints de reivindicação de anúncios,
+ * consulta de chats e troca de mensagens ({@code /api/chats}).
+ */
+
 @RestController
 @RequestMapping("/api/chats")
 @Tag(name = "Chats e Mensagens", description = "Reivindicação de anúncios, conversas e troca de mensagens")
@@ -39,11 +45,22 @@ public class ChatController {
 	
 	private final ChatService chatService;
 
-	
+	/**
+	 * Construtor com injeção de dependências.
+	 *
+	 * @param chatService service de chat
+	 */
     public ChatController(ChatService chatService) {
         this.chatService = chatService;
     }
     
+    /**
+     * Reivindica um anúncio pendente criando um novo chat com mensagem inicial automática.
+     *
+     * @param anuncioId     id do anúncio a reivindicar
+     * @param interessadoId id do utilizador interessado
+     * @return resposta HTTP {@code 201 Created} com o cabeçalho {@code Location} e o {@link ChatDTO} criado
+     */
     @Operation(summary = "Reivindicar um anúncio e criar chat",
             description = "Cria o chat entre dono e interessado e envia automaticamente a primeira mensagem.")
         @ApiResponses({
@@ -66,7 +83,12 @@ public class ChatController {
 		return ResponseEntity.created(location).body(ChatMapper.toDTO(created));
 	}
 
-	
+    /**
+	 * Obtém os dados de um chat específico pelo seu identificador.
+	 *
+	 * @param id do chat
+	 * @return DTO do chat encontrado
+	 */
     @Operation(summary = "Obter chat por ID")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Chat encontrado",
@@ -78,7 +100,15 @@ public class ChatController {
 	public ChatDTO getById(@PathVariable Integer id) {
 		return ChatMapper.toDTO(chatService.getChat(id));
 	}
-
+    
+    
+    
+    /**
+     * Lista os chats ativos de um utilizador (anúncios pendentes e sem participantes banidos).
+     *
+     * @param utilizadorId id do utilizador
+     * @return lista de DTOs dos chats ativos do utilizador
+     */
     @Operation(summary = "Visualizar os meus chats ativos",
             description = "Devolve chats de anúncios PENDENTE sem participantes banidos.")
         @ApiResponses({
@@ -96,7 +126,14 @@ public class ChatController {
 			.toList();
 	}
 
-	
+    /**
+	 * Lista todas as mensagens de um chat ordenadas cronologicamente.
+	 * Permite acesso aos participantes ou a um gestor autorizado no âmbito de denúncias.
+	 *
+	 * @param chatId       id do chat
+	 * @param utilizadorId id do participante ou gestor autorizado
+	 * @return lista ordenada de DTOs das mensagens do chat
+	 */
     @Operation(summary = "Visualizar mensagens de um chat",
             description = "Acessível aos participantes do chat ou ao GESTOR quando o denunciado acumule 3 ou mais denúncias.")
         @ApiResponses({
@@ -114,7 +151,17 @@ public class ChatController {
 			.map(MensagemMapper::toDTO)
 			.toList();
 	}
-
+    
+    
+    
+    /**
+     * Envia uma nova mensagem num chat, devolvendo {@code 201 Created} com o cabeçalho {@code Location}.
+     *
+     * @param chatId id do chat
+     * @param dto    DTO contendo o {@code emissorId} e o {@code texto} da mensagem
+     * @return resposta HTTP {@code 201} contendo o DTO da mensagem enviada
+     * @throws ResponseStatusException {@code 400 BAD_REQUEST} se {@code emissorId} for nulo
+     */
     @Operation(summary = "Enviar mensagem num chat",
             description = "Se o dono do anúncio enviar \"Este anuncio ficou resolvido\", o anúncio passa a RESOLVIDO.")
         @ApiResponses({
