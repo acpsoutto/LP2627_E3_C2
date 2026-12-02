@@ -26,6 +26,17 @@ import com.upt.lp.objetosperdidos.service.AnuncioService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Controlador REST responsável pelos anúncios (objetos encontrados e perdidos).
+ * <p>
+ * Expõe os endpoints em {@code /api/anuncios} para listar/filtrar, consultar,
+ * criar e eliminar (logicamente) anúncios. Toda a lógica de negócio é delegada
+ * em {@link AnuncioService}; este controlador limita-se a receber os pedidos
+ * HTTP, validar o corpo ({@code @Valid}) e devolver as respostas.
+ * </p>
+ *
+ * @see AnuncioService
+ */
 @RestController
 @RequestMapping("/api/anuncios")
 @Tag(name = "Anúncios", description = "Gestão de anúncios de objetos encontrados e perdidos")
@@ -33,10 +44,27 @@ public class AnuncioController {
 
 	private final AnuncioService service;
 
+	/**
+	 * Construtor com injeção de dependências.
+	 *
+	 * @param service serviço com a lógica de negócio dos anúncios
+	 */
 	public AnuncioController(AnuncioService service) {
 		this.service = service;
 	}
 
+	/**
+	 * Lista os anúncios pendentes, aplicando filtros opcionais.
+	 * Os resultados vêm ordenados do mais recente para o mais antigo.
+	 *
+	 * @param tipo      tipo de anúncio ({@code ENCONTRADO} ou {@code PERDIDO}); opcional
+	 * @param categoria categoria do objeto; opcional
+	 * @param cor       texto a procurar na cor (pesquisa parcial); opcional
+	 * @param titulo    texto a procurar no título (mínimo 3 letras); opcional
+	 * @return lista de anúncios que cumprem os filtros (pode ser vazia)
+	 * @throws org.springframework.web.server.ResponseStatusException
+	 *         400 se o título tiver menos de 3 letras
+	 */
 	@Operation(summary = "Listar e filtrar anúncios pendentes (US05, US06, US09)",
 	        description = "Devolve anúncios PENDENTE ordenados do mais recente para o mais antigo. Filtros opcionais: tipo, categoria, cor e título (mín. 3 letras).")
 	    @ApiResponses({
@@ -53,6 +81,15 @@ public class AnuncioController {
 	            @Parameter(description = "Texto do título (mín. 3 letras)") @RequestParam(required = false) String titulo) {
 		return service.listar(tipo, categoria, cor, titulo);
 	}
+
+	/**
+	 * Obtém um anúncio pelo seu identificador.
+	 *
+	 * @param id identificador do anúncio
+	 * @return o anúncio encontrado
+	 * @throws org.springframework.web.server.ResponseStatusException
+	 *         404 se o anúncio não existir ou tiver sido apagado
+	 */
 	@Operation(summary = "Obter anúncio por ID")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Anúncio encontrado",
@@ -65,6 +102,14 @@ public class AnuncioController {
 		return service.obter(id);
 	}
 
+	/**
+	 * Lista todos os anúncios (não apagados) publicados por um utilizador.
+	 *
+	 * @param utilizadorId identificador do utilizador
+	 * @return lista de anúncios do utilizador
+	 * @throws org.springframework.web.server.ResponseStatusException
+	 *         404 se o utilizador não existir
+	 */
 	@Operation(summary = "Listar anúncios de um utilizador")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Lista de anúncios do utilizador",
@@ -76,7 +121,21 @@ public class AnuncioController {
     public List<Response> listarPorUtilizador(@PathVariable int utilizadorId) {
         return service.listarPorUtilizador(utilizadorId);
     }
-	
+
+	/**
+	 * Cria um novo anúncio, perdido ou encontrado.
+	 * <ul>
+	 *   <li>{@code ENCONTRADO} exige {@code localizacao};</li>
+	 *   <li>{@code PERDIDO} exige {@code dataPerda} (não pode ser futura).</li>
+	 * </ul>
+	 * Em caso de sucesso devolve 201 com o cabeçalho {@code Location} a apontar
+	 * para o novo recurso.
+	 *
+	 * @param r dados do anúncio a criar
+	 * @return resposta 201 com o anúncio criado
+	 * @throws org.springframework.web.server.ResponseStatusException
+	 *         400 (campos em falta/inválidos), 403 (utilizador banido) ou 404 (utilizador não existe)
+	 */
 	@Operation(summary = "Criar anúncio perdido ou encontrado",
 	        description = "utilizadorId deve identificar um utilizador existente e ativo. ENCONTRADO exige localizacao; PERDIDO exige dataPerda (não futura).")
 	    @ApiResponses({
@@ -98,6 +157,16 @@ public class AnuncioController {
 		return ResponseEntity.created(location).body(criado);
 	}
 
+	/**
+	 * Elimina logicamente um anúncio. Apenas o publicador (ativo) o pode fazer.
+	 * O estado passa a {@code APAGADO_PENDENTE} ou {@code APAGADO_RESOLVIDO},
+	 * consoante o estado anterior; o registo não é removido da base de dados.
+	 *
+	 * @param id           identificador do anúncio a apagar
+	 * @param utilizadorId identificador do utilizador que pede a eliminação
+	 * @throws org.springframework.web.server.ResponseStatusException
+	 *         403 (utilizador banido ou não é o publicador) ou 404 (anúncio/utilizador não existe)
+	 */
 	 @Operation(summary = "Eliminar logicamente um anúncio (US12)",
 		        description = "Apenas o dono ativo pode eliminar. Altera o estado para APAGADO_PENDENTE ou APAGADO_RESOLVIDO.")
 		    @ApiResponses({
