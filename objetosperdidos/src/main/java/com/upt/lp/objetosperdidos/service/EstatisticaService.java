@@ -16,7 +16,10 @@ import com.upt.lp.objetosperdidos.repository.AnuncioPerdidoRepository;
 import com.upt.lp.objetosperdidos.repository.DenunciaRepository;
 import com.upt.lp.objetosperdidos.repository.UtilizadorRepository;
 
-
+/**
+ * Camada de serviço responsável pelo cálculo dos indicadores estatísticos da plataforma (US13),
+ * agregando métricas de anúncios, categorias mais frequentes, denúncias e utilizadores banidos.
+ */
 @Service
 public class EstatisticaService {
 	private final AnuncioPerdidoRepository anuncioPerdidoRepository;
@@ -25,6 +28,15 @@ public class EstatisticaService {
 	private final UtilizadorRepository utilizadorRepository;
 	private final UtilizadorService utilizadorService;
 	
+	/**
+	 * Construtor com injeção de dependências.
+	 *
+	 * @param anuncioPerdidoRepository: repositório de anúncios perdidos
+	 * @param anuncioEncontradoRepository: repositório de anúncios encontrados
+	 * @param denunciaRepository: repositório de denúncias
+	 * @param utilizadorRepository: repositório de utilizadores
+	 * @param utilizadorService: serviço de utilizadores
+	 */
 	public EstatisticaService(AnuncioPerdidoRepository anuncioPerdidoRepository,
 			AnuncioEncontradoRepository anuncioEncontradoRepository,
 			DenunciaRepository denunciaRepository,
@@ -37,6 +49,19 @@ public class EstatisticaService {
 		this.utilizadorService = utilizadorService;
 	}
 
+	/**
+	 * Calcula os indicadores estatísticos da plataforma para um intervalo de datas (restrito a gestores).
+	 * Caso {@code inicio} ou {@code fim} sejam omitidos, assume por omissão os últimos 30 dias até hoje.
+	 *
+	 * @param gestorId identificador do gestor
+	 * @param inicio   data inicial do período (opcional)
+	 * @param fim      data final do período (opcional)
+	 * @return DTO com todos os indicadores estatísticos calculados
+	 * @throws ResponseStatusException:
+	 * {@code 400 BAD_REQUEST} se a data de início for posterior à data de fim;
+	 * {@code 403 FORBIDDEN} se o utilizador não for gestor;
+	 * {@code 404 NOT_FOUND} se o gestor não existir
+	 */
 	@Transactional(readOnly = true)
 	public EstatisticaDTO obterEstatisticas(int gestorId, LocalDate inicio, LocalDate fim) {
 		utilizadorService.exigirGestor(gestorId);
@@ -69,6 +94,13 @@ public class EstatisticaService {
 		);
 	}
 
+	/**
+	 * Formata o resultado da categoria mais frequente no formato {@code "CATEGORIA (N)"},
+	 * devolvendo {@code "0"} quando não existem registos no período.
+	 *
+	 * @param resultados: lista ordenada devolvida pelo repositório com pares {@code [Categoria, Long]}
+	 * @return texto formatado com a categoria de topo e a respetiva contagem
+	 */
 	private String formatarCategoriaTop(List<Object[]> resultados) {
 		if (resultados.isEmpty()) {
 			return "0";
